@@ -44,8 +44,21 @@ jobs:
             ويقترح أحسن اللقطات من فيديو طويل.
 
             نزّل `NabdShorts.exe` ودوس عليه دبل كليك. مفيش تثبيت ولا بايثون.
-            أول مرة هينزّل نموذج تفريغ الكلام (190 أو 574 ميجا) في مكان تختاره انت — على أي درايف غير C.
-
             Windows SmartScreen may warn about an unsigned app: More info -> Run anyway.
+
+            **الإنترنت / Internet**
+            الصوت في «من سكريبت» بيستخدم خدمة مايكروسوفت أونلاين (edge-tts) — محتاج نت.
+            أول مرة بس بينزّل محرك التفريغ (٩ ميجا) ونموذج الكلام (١٨١ ميجا «سريع» أو ٥٤٧ ميجا «دقيق»)
+            في فولدر تختاره. بعد كده التفريغ والرندر وقص اللقطات بيشتغلوا أوفلاين على الجهاز، ومفيش أي
+            حاجة بتترفع لأي مكان.
+            The voice-over uses Microsoft's Edge TTS service online. Transcription, captioning, rendering
+            and clip cutting run locally after the one-time model download.
+
+            **Bundled software**
+            Unmodified FFmpeg 9.0.2 static build by gyan.dev ("essentials"), licensed **GPLv3** —
+            https://www.gyan.dev/ffmpeg/builds/ · source: https://github.com/FFmpeg/FFmpeg/tree/n9.0.2
+            Also bundled: PySide6/Qt (LGPLv3), edge-tts (LGPLv3), Pillow (HPND), imageio-ffmpeg (BSD-2-Clause),
+            IBM Plex Sans Arabic font (SIL OFL 1.1). whisper.cpp (MIT) is downloaded at first run, not bundled.
+            Full attribution: THIRD_PARTY_NOTICES.md in the repository.
           files: dist/NabdShorts.exe
           make_latest: true

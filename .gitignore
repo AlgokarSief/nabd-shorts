@@ -4,3 +4,6 @@ dist/
 build/
 *.spec
 tools/
+scenes.txt
+*.mp4
+*.wav

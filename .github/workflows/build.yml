@@ -25,10 +25,7 @@ jobs:
 
       - name: Build one-file exe
         run: |
-          pyinstaller --noconfirm --clean --onefile --windowed --name NabdShorts ^
-            --icon app.ico --add-data "fonts;fonts" ^
-            --collect-data imageio_ffmpeg --collect-submodules edge_tts ^
-            app.py
+          pyinstaller --noconfirm --clean --onefile --windowed --name NabdShorts --icon app.ico --add-data "fonts;fonts" --collect-data imageio_ffmpeg --collect-submodules edge_tts app.py
           dir dist
 
       - name: Upload build artifact

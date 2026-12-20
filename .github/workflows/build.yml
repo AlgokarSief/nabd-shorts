@@ -1,0 +1,54 @@
+name: Build Windows exe
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Build one-file exe
+        run: |
+          pyinstaller --noconfirm --clean --onefile --windowed --name NabdShorts ^
+            --icon app.ico --add-data "fonts;fonts" ^
+            --collect-data imageio_ffmpeg --collect-submodules edge_tts ^
+            app.py
+          dir dist
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NabdShorts-windows
+          path: dist/NabdShorts.exe
+
+      - name: Publish release v1.0
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0
+          name: Nabd Shorts 1.0 — نبض شورتس
+          body: |
+            برنامج ويندوز لصناعة الشورتس: يسمع الفيديو ويكتب الكلام كابشن، يولّد صوت مصري من سكريبت،
+            ويقترح أحسن اللقطات من فيديو طويل.
+
+            نزّل `NabdShorts.exe` ودوس عليه دبل كليك. مفيش تثبيت ولا بايثون.
+            أول مرة هينزّل نموذج تفريغ الكلام (190 أو 574 ميجا) في مكان تختاره انت — على أي درايف غير C.
+
+            Windows SmartScreen may warn about an unsigned app: More info -> Run anyway.
+          files: dist/NabdShorts.exe
+          make_latest: true

@@ -18,6 +18,17 @@ with Arabic captions burned in.
 - `NabdShorts.exe` — double-click, nothing to install.
 - From source: `pip install -r requirements.txt`, then `python app.py`.
 
+## Your library
+
+Every video you add is remembered in **مكتبتي**: its path, its transcript, and the caption settings you
+used. Close the app in the middle of a long transcription and the transcript is still there when you
+open it again — reopening a project brings the segments back ready to edit or render. The same screen
+keeps every Short the app produced, so you can find an export later without digging through folders.
+
+It is stored in `%APPDATA%\NabdShorts\library.json` (not next to the exe, not in the root of `C:`), and
+nothing is removed from it without your own delete action. If a video was moved or deleted outside the
+app, its row says **الملف مش موجود** and offers to point at the new location, keeping the transcript.
+
 ## What needs the internet, and what does not
 
 **Needs the internet:**

@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import asr, config, highlights, render, tts
+from .library import Library
 
 QSS = f"""
 QWidget {{
@@ -208,6 +209,10 @@ class NavButton(QPushButton):
             p.drawLine(int(x - 9), int(y - 6), int(x + 9), int(y - 6))
             p.drawLine(int(x - 9), int(y), int(x + 4), int(y))
             p.drawLine(int(x - 9), int(y + 6), int(x + 7), int(y + 6))
+        elif self.kind == "library":
+            for i, off in enumerate((-7, -1, 5)):
+                p.drawRoundedRect(x - 8, int(y + off - 3), 13, 6, 2, 2)
+            p.drawLine(int(x + 6), int(y - 9), int(x + 6), int(y + 9))
         elif self.kind == "clips":
             p.drawRoundedRect(x - 9, y - 7, 12, 14, 2, 2)
             p.drawRoundedRect(x - 2, y - 7, 11, 14, 2, 2)
@@ -255,6 +260,7 @@ class CaptionPage(QWidget):
         self.win = win
         self.video_path = ""
         self.segs = []
+        self.project_id = ""
         self._worker = None
         self._build()
 
@@ -424,6 +430,9 @@ class CaptionPage(QWidget):
         )
         if not path:
             return
+        self._set_video(path)
+
+    def _set_video(self, path: str):
         self.video_path = path
         info = config.probe(path)
         self.lbl_video.setText(os.path.basename(path))
@@ -432,6 +441,24 @@ class CaptionPage(QWidget):
             f"{config.human_dur(info['duration'])} • {info['width']}×{info['height']}"
         )
         self.btn_asr.setEnabled(asr.ready(self._settings()["model_dir"], self.combo_model.currentData()))
+        p = self.win.library.upsert_project(path, info)
+        self.project_id = p["id"]
+        self.segs = [dict(s) for s in p.get("segments", [])]
+        if self.segs:
+            self.fill_table()
+            self.lbl_count.setText(
+                f"{len(self.segs)} مقطع محفوظ من قبل — عدّل أو ابدأ تفريغ جديد"
+            )
+        else:
+            self.table.setRowCount(0)
+            self.lbl_count.setText("مفيش مقاطع")
+        if p.get("settings"):
+            st = p["settings"]
+            idx = self.combo_mode.findData(st.get("mode", "blur"))
+            if idx >= 0:
+                self.combo_mode.setCurrentIndex(idx)
+            if st.get("size"):
+                self.spin_size.setValue(int(st["size"]))
 
     def download_model(self):
         key = self.combo_model.currentData()
@@ -464,6 +491,7 @@ class CaptionPage(QWidget):
         self.status.setVisible(True)
         self.btn_asr.setEnabled(False)
         self.pbar.setValue(0)
+        self._asr_key, self._asr_lang = key, lang
 
         def job(prog):
             work = tempfile.mkdtemp(prefix="nabd_asr_")
@@ -485,6 +513,11 @@ class CaptionPage(QWidget):
         self.btn_asr.setEnabled(True)
         self.segs = segs or []
         self.fill_table()
+        if self.project_id and self.segs:
+            self.win.library.set_segments(
+                self.project_id, self.segs,
+                getattr(self, "_asr_key", None), getattr(self, "_asr_lang", None),
+            )
 
     def fill_table(self):
         self.table.setRowCount(len(self.segs))
@@ -577,6 +610,42 @@ class CaptionPage(QWidget):
         self.btn_render.setEnabled(True)
         out = self._render_out
         self.result.show_video(out)
+        self.win.library.add_output(out, "caption", self.project_id)
+        if self.project_id:
+            self.win.library.set_settings(self.project_id, {
+                "mode": self.combo_mode.currentData(),
+                "size": self.spin_size.value(),
+            })
+
+    def load_project(self, proj: dict):
+        """يفتح مشروع محفوظ بتفريغه وإعداداته."""
+        self.project_id = proj.get("id", "")
+        self.video_path = proj.get("path", "")
+        info = config.probe(self.video_path) if os.path.exists(self.video_path) else {}
+        self.lbl_video.setText(proj.get("name") or os.path.basename(self.video_path))
+        self.lbl_video.setToolTip(self.video_path)
+        dur = info.get("duration") or proj.get("duration") or 0
+        w = info.get("width") or proj.get("width") or 0
+        h = info.get("height") or proj.get("height") or 0
+        self.lbl_info.setText(f"{config.human_dur(dur)} • {w}×{h}" if w else config.human_dur(dur))
+        self.segs = [dict(s) for s in proj.get("segments", [])]
+        if self.segs:
+            self.fill_table()
+        else:
+            self.table.setRowCount(0)
+            self.lbl_count.setText("مفيش مقاطع — دوس «اسمع الفيديو واكتب الكلام»")
+        key = proj.get("model_key")
+        if key:
+            i = self.combo_model.findData(key)
+            if i >= 0:
+                self.combo_model.setCurrentIndex(i)
+        st = proj.get("settings") or {}
+        i = self.combo_mode.findData(st.get("mode", "blur"))
+        if i >= 0:
+            self.combo_mode.setCurrentIndex(i)
+        if st.get("size"):
+            self.spin_size.setValue(int(st["size"]))
+        self.refresh_model_state()
 
     # ------------------------------------------------------------ مشترك
     def _run(self, job, on_done, on_fail):
@@ -830,6 +899,7 @@ class ScriptPage(QWidget):
         self.status.setVisible(False)
         self.btn_make.setEnabled(True)
         self.result.show_video(self._out)
+        self.win.library.add_output(self._out, "script")
 
     def _failed(self, msg):
         self.pbar.setVisible(False)
@@ -954,6 +1024,9 @@ class HighlightsPage(QWidget):
         )
         if not path:
             return
+        self._set_video(path)
+
+    def _set_video(self, path: str):
         self.video_path = path
         info = config.probe(path)
         self.lbl_video.setText(os.path.basename(path))
@@ -1276,6 +1349,270 @@ class SettingsPage(QWidget):
         open_path(path)
 
 
+
+# ------------------------------------------------------------------ مكتبتي
+class LibraryPage(QWidget):
+    """كل فيديو اتضاف بيتحفظ هنا بتفريغه، وكل شورت اتعمل بيتسجل."""
+
+    def __init__(self, win):
+        super().__init__()
+        self.win = win
+        self._rows = []
+        self._outs = []
+        self._last_row = None
+        self._last_out = None
+        self._build()
+
+    def _build(self):
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        inner = QWidget()
+        lay = QVBoxLayout(inner)
+        lay.setContentsMargins(22, 18, 22, 22)
+        lay.setSpacing(14)
+        lay.addWidget(page_header("مكتبتي", "كل فيديو ضفته محفوظ هنا بتفريغه — وكل شورت عملته تلاقيه من غير ما تدوّر في الفولدرات."))
+
+        c1, l1 = card()
+        top = QHBoxLayout()
+        top.addWidget(card_title("فيديوهاتي"))
+        top.addStretch(1)
+        self.lbl_count = QLabel("")
+        self.lbl_count.setObjectName("dim")
+        top.addWidget(self.lbl_count)
+        l1.addLayout(top)
+
+        self.table = QTableWidget(0, 4)
+        self.table.setHorizontalHeaderLabels(["الاسم", "الحالة", "المدة", "التفريغ"])
+        self.table.verticalHeader().setVisible(False)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setMinimumHeight(220)
+        hh = self.table.horizontalHeader()
+        hh.setSectionResizeMode(0, QHeaderView.Stretch)
+        for i, w in ((1, 150), (2, 90), (3, 110)):
+            hh.setSectionResizeMode(i, QHeaderView.Fixed)
+            self.table.setColumnWidth(i, w)
+        self.table.cellDoubleClicked.connect(lambda r, _c: self.open_selected(r))
+        self.table.cellClicked.connect(lambda r, _c: setattr(self, "_last_row", r))
+        l1.addWidget(self.table)
+
+        row = QHBoxLayout()
+        b_open = make_button("افتح المشروع", primary=True)
+        b_open.clicked.connect(self.open_selected)
+        b_del = make_button("امسح من المكتبة")
+        b_del.clicked.connect(self.delete_selected)
+        b_dir = make_button("افتح الفولدر")
+        b_dir.clicked.connect(self.open_folder_selected)
+        row.addWidget(b_open)
+        row.addWidget(b_del)
+        row.addWidget(b_dir)
+        row.addStretch(1)
+        l1.addLayout(row)
+        hint = QLabel("المسح من المكتبة بيشيل الفيديو من القايمة بس — الملف نفسه على الجهاز مش بيتمسح.")
+        hint.setObjectName("dim")
+        hint.setWordWrap(True)
+        l1.addWidget(hint)
+
+        c2, l2 = card()
+        l2.addWidget(card_title("الشورتس اللي عملتها"))
+        self.out_table = QTableWidget(0, 3)
+        self.out_table.setHorizontalHeaderLabels(["الاسم", "النوع", "التاريخ"])
+        self.out_table.verticalHeader().setVisible(False)
+        self.out_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.out_table.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.out_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.out_table.setMinimumHeight(170)
+        oh = self.out_table.horizontalHeader()
+        oh.setSectionResizeMode(0, QHeaderView.Stretch)
+        oh.setSectionResizeMode(1, QHeaderView.Fixed)
+        oh.setSectionResizeMode(2, QHeaderView.Fixed)
+        self.out_table.setColumnWidth(1, 130)
+        self.out_table.setColumnWidth(2, 150)
+        self.out_table.cellDoubleClicked.connect(lambda r, _c: self.play_output(r))
+        self.out_table.cellClicked.connect(lambda r, _c: setattr(self, "_last_out", r))
+        l2.addWidget(self.out_table)
+
+        row2 = QHBoxLayout()
+        b_play = make_button("شغّل", primary=True)
+        b_play.clicked.connect(self.play_output)
+        b_ofolder = make_button("افتح الفولدر")
+        b_ofolder.clicked.connect(self.output_folder)
+        b_odel = make_button("امسح من القائمة")
+        b_odel.clicked.connect(self.delete_output)
+        row2.addWidget(b_play)
+        row2.addWidget(b_ofolder)
+        row2.addWidget(b_odel)
+        row2.addStretch(1)
+        l2.addLayout(row2)
+
+        lay.addWidget(c1)
+        lay.addWidget(c2)
+        lay.addStretch(1)
+        outer.addWidget(scrollable(inner))
+
+    # ------------------------------------------------------------ عرض
+    def refresh(self):
+        import datetime
+
+        lib = self.win.library
+        projects = lib.projects()
+        self._rows = projects
+        self.table.setRowCount(len(projects))
+        for i, p in enumerate(projects):
+            path = p.get("path", "")
+            exists = lib.exists(path)
+            segs = p.get("segments") or []
+            name = QTableWidgetItem(p.get("name") or os.path.basename(path) or "فيديو")
+            name.setToolTip(path)
+            self.table.setItem(i, 0, name)
+
+            if not exists:
+                status = QTableWidgetItem("الملف مش موجود")
+                status.setForeground(QColor(config.C_ACCENT_2))
+            elif segs:
+                status = QTableWidgetItem("جاهز")
+                status.setForeground(QColor(config.C_OK))
+            else:
+                status = QTableWidgetItem("مستني تفريغ")
+                status.setForeground(QColor(config.C_MUTED))
+            status.setTextAlignment(Qt.AlignCenter)
+            self.table.setItem(i, 1, status)
+
+            dur = QTableWidgetItem(config.human_dur(p.get("duration") or 0))
+            dur.setTextAlignment(Qt.AlignCenter)
+            dur.setForeground(QColor(config.C_MUTED))
+            self.table.setItem(i, 2, dur)
+
+            seg_item = QTableWidgetItem(f"{len(segs)} مقطع" if segs else "—")
+            seg_item.setTextAlignment(Qt.AlignCenter)
+            seg_item.setForeground(QColor(config.C_MUTED))
+            self.table.setItem(i, 3, seg_item)
+            self.table.setRowHeight(i, 38)
+
+        missing = sum(1 for p in projects if not lib.exists(p.get("path", "")))
+        txt = f"{len(projects)} فيديو" if projects else "لسه مفيش فيديوهات — ضيف واحد من «كابشن من فيديو»"
+        if missing:
+            txt += f" • {missing} ملف مش موجود"
+        self.lbl_count.setText(txt)
+
+        outs = lib.outputs()
+        self._outs = outs
+        self.out_table.setRowCount(len(outs))
+        kinds = {"caption": "كابشن من فيديو", "script": "من سكريبت", "clip": "لقطة مقصوصة"}
+        for i, o in enumerate(outs):
+            n = QTableWidgetItem(o.get("name") or os.path.basename(o.get("path", "")))
+            n.setToolTip(o.get("path", ""))
+            if not lib.exists(o.get("path", "")):
+                n.setForeground(QColor(config.C_ACCENT_2))
+                n.setToolTip(o.get("path", "") + " — الملف مش موجود")
+            self.out_table.setItem(i, 0, n)
+            k = QTableWidgetItem(kinds.get(o.get("kind", ""), "شورت"))
+            k.setTextAlignment(Qt.AlignCenter)
+            k.setForeground(QColor(config.C_MUTED))
+            self.out_table.setItem(i, 1, k)
+            when = datetime.datetime.fromtimestamp(o.get("at", 0)).strftime("%Y-%m-%d %H:%M")
+            d = QTableWidgetItem(when)
+            d.setTextAlignment(Qt.AlignCenter)
+            d.setForeground(QColor(config.C_MUTED))
+            self.out_table.setItem(i, 2, d)
+            self.out_table.setRowHeight(i, 34)
+
+    # ------------------------------------------------------------ أفعال
+    def _selected_project(self, row=None):
+        r = row
+        if r is None:
+            rows = {i.row() for i in self.table.selectedIndexes()}
+            if rows:
+                r = sorted(rows)[0]
+        if r is None:
+            r = getattr(self, "_last_row", None)
+        if r is None and self.table.currentRow() >= 0:
+            r = self.table.currentRow()
+        if r is not None and 0 <= r < len(self._rows):
+            return self._rows[r]
+        return None
+
+    def open_selected(self, row=None):
+        p = self._selected_project(row)
+        if not p:
+            QMessageBox.information(self, "اختار فيديو", "اختار فيديو من القايمة الأول.")
+            return
+        lib = self.win.library
+        path = p.get("path", "")
+        if not lib.exists(path):
+            ans = QMessageBox.question(
+                self,
+                "الملف مش موجود",
+                "الملف مش في مكانه:\n" + path + "\n\nتحب تحدده من مكانه الجديد؟ (التفريغ هيفضل زي ما هو)",
+                QMessageBox.Yes | QMessageBox.No,
+            )
+            if ans != QMessageBox.Yes:
+                return
+            new_path, _ = QFileDialog.getOpenFileName(
+                self, "اختار نفس الفيديو", "", "فيديوهات (*.mp4 *.mov *.mkv *.avi *.webm *.m4v)"
+            )
+            if not new_path:
+                return
+            p = lib.relink(p["id"], new_path, config.probe(new_path)) or p
+        self.win.caption_page.load_project(p)
+        self.win.go(1)
+
+    def delete_selected(self):
+        p = self._selected_project()
+        if not p:
+            return
+        ans = QMessageBox.question(
+            self,
+            "امسح من المكتبة",
+            "تشيل «" + str(p.get("name", "")) + "» من المكتبة؟\nالملف نفسه مش هيتمسح من الجهاز، وتفريغه هيتشال من القايمة.",
+            QMessageBox.Yes | QMessageBox.No,
+        )
+        if ans == QMessageBox.Yes:
+            self.win.library.remove_project(p["id"])
+            self.refresh()
+
+    def open_folder_selected(self):
+        p = self._selected_project()
+        if p:
+            open_folder(p.get("path", ""))
+
+    def _selected_output(self, row=None):
+        r = row
+        if r is None:
+            rows = {i.row() for i in self.out_table.selectedIndexes()}
+            if rows:
+                r = sorted(rows)[0]
+        if r is None:
+            r = getattr(self, "_last_out", None)
+        if r is None and self.out_table.currentRow() >= 0:
+            r = self.out_table.currentRow()
+        if r is not None and 0 <= r < len(self._outs):
+            return self._outs[r]
+        return None
+
+    def play_output(self, row=None):
+        o = self._selected_output(row)
+        if not o:
+            return
+        if not self.win.library.exists(o.get("path", "")):
+            QMessageBox.information(self, "الملف مش موجود", "الملف ده اتمسح أو اتنقل من مكانه.")
+            return
+        open_path(o["path"])
+
+    def output_folder(self):
+        o = self._selected_output()
+        if o:
+            open_folder(o.get("path", ""))
+
+    def delete_output(self):
+        o = self._selected_output()
+        if not o:
+            return
+        self.win.library.remove_output(o["id"])
+        self.refresh()
+
+
 # ------------------------------------------------------------------ النافذة
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -1321,16 +1658,18 @@ class MainWindow(QMainWindow):
         sl.addSpacing(14)
 
         self.nav_buttons = []
+        self.library = Library()
         self.stack = QStackedWidget()
+        self.library_page = LibraryPage(self)
         self.caption_page = CaptionPage(self)
         self.script_page = ScriptPage(self)
         self.highlights_page = HighlightsPage(self)
         self.settings_page = SettingsPage(self)
-        for page in (self.caption_page, self.script_page, self.highlights_page, self.settings_page):
+        for page in (self.library_page, self.caption_page, self.script_page, self.highlights_page, self.settings_page):
             self.stack.addWidget(page)
 
         for i, (text, kind) in enumerate(
-            [("كابشن من فيديو", "caption"), ("من سكريبت", "script"), ("لقطات من فيديو", "clips"), ("الإعدادات", "gear")]
+            [("مكتبتي", "library"), ("كابشن من فيديو", "caption"), ("من سكريبت", "script"), ("لقطات من فيديو", "clips"), ("الإعدادات", "gear")]
         ):
             b = NavButton(text, kind)
             b.clicked.connect(lambda _=False, idx=i: self.go(idx))
@@ -1354,7 +1693,9 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentIndex(index)
         for i, b in enumerate(self.nav_buttons):
             b.setChecked(i == index)
-        if index == 3:
-            self.settings_page.refresh()
         if index == 0:
+            self.library_page.refresh()
+        if index == 1:
             self.caption_page.refresh_model_state()
+        if index == 4:
+            self.settings_page.refresh()

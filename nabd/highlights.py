@@ -53,7 +53,8 @@ def _scene_times(src: str, workdir: str, threshold: float = 0.3):
                 "-i", os.path.abspath(src), "-an",
                 "-vf", f"select='gt(scene,{threshold})',metadata=print:file=scenes.txt",
                 "-f", "null", "-",
-            ]
+            ],
+            cwd=workdir,
         )
     except Exception:
         return []
@@ -131,6 +132,13 @@ def analyze(src: str, target: float = 25.0, count: int = 5, on_progress=None, wo
             c["start"] = max(0.0, min(best, c["end"] - 4.0))
         c["start"] = round(c["start"], 2)
         c["end"] = round(min(total, c["start"] + L), 2)
+
+    # شيل اللقطات الضعيفة لو عندنا أحسن منها كفاية
+    if len(picked) > 2:
+        best = max(c["score"] for c in picked)
+        strong = [c for c in picked if c["score"] >= best * 0.6]
+        if len(strong) >= 2:
+            picked = strong
 
     picked.sort(key=lambda c: c["start"])
     for i, c in enumerate(picked):

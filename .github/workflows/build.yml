@@ -38,7 +38,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0
-          name: Nabd Shorts 1.0.1 — نبض شورتس
+          name: Nabd Shorts 1.0.2 — نبض شورتس
           body: |
             برنامج ويندوز لصناعة الشورتس: يسمع الفيديو ويكتب الكلام كابشن، يولّد صوت مصري من سكريبت،
             ويقترح أحسن اللقطات من فيديو طويل.

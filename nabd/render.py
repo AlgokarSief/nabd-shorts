@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import wave
 
@@ -59,7 +60,8 @@ def run_ffmpeg(args, total=None, on_progress=None, cwd=None):
         err = errf.read()
     if code != 0:
         tail = "\n".join([ln for ln in err.strip().splitlines() if ln.strip()][-6:])
-        raise RenderError("ffmpeg وقف: " + (tail or f"كود {code}"))
+        print("ffmpeg:", tail or f"exit {code}", file=sys.stderr)
+        raise RenderError("مش قادر يخلّص الفيديو. جرّب تاني، ولو المشكلة فضلت جرّب فيديو تاني.")
     return True
 
 
@@ -177,15 +179,31 @@ def _write_ass(captions, workdir: str, size: int):
     return path
 
 
+def _fit_chain() -> str:
+    """الفيديو الحاد: يتظبّط جوّه 1080×1920 بنسبته الأصلية، والأبعاد تفضل زوجية."""
+    return (
+        "scale=1080:1920:force_original_aspect_ratio=decrease:flags=lanczos,"
+        "scale=trunc(iw/2)*2:trunc(ih/2)*2"
+    )
+
+
 def _vert_filter(mode: str, tail: str = "") -> str:
+    """سلسلة فلاتر تحوّل أي فيديو لشورت 1080×1920.
+
+    crop: قص كامل الشاشة (زوم).
+    blur: خلفية مموّهة مكبّرة، وفوقها الفيديو الأصلي حاد في النص.
+    """
     if mode == "crop":
         return (
             "scale=1080:1920:force_original_aspect_ratio=increase,"
             "crop=1080:1920,setsar=1,fps=30" + tail
         )
     return (
-        "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
-        "gblur=sigma=26,eq=brightness=-0.16:saturation=0.92,setsar=1,fps=30" + tail
+        "split=2[bga][fga];"
+        "[bga]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
+        "gblur=sigma=26,eq=brightness=-0.16:saturation=0.92[bgb];"
+        "[fga]" + _fit_chain() + "[fgb];"
+        "[bgb][fgb]overlay=(W-w)/2:(H-h)/2,setsar=1,fps=30" + tail
     )
 
 
@@ -214,7 +232,7 @@ def render_script(
         voice_key,
         rate,
         os.path.join(work, "tts"),
-        on_progress=lambda i, n: step(4 + int(30 * i / max(1, n)), f"بيولّد الصوت {i} من {n}"),
+        on_progress=lambda i, n: step(4 + int(30 * i / max(1, n)), f"بيجهّز الصوت {i} من {n}"),
     )
     step(36, "بيجمّع الصوت…")
     mp3s = [p for p, _ in synths]
@@ -229,7 +247,7 @@ def render_script(
             captions += ass.split_segment(t0, t1, text)
     _write_ass(captions, work, size)
 
-    step(42, "بيرندر الفيديو…")
+    step(42, "بيعمل الفيديو…")
     if bg_kind == "video" and bg_file and os.path.exists(bg_file):
         vf = _vert_filter("crop", ",subtitles=cap.ass:fontsdir=fonts")
         args = [
@@ -287,21 +305,8 @@ def render_captioned_video(
     info = config.probe(src)
     total = duration or info["duration"] or 1.0
 
-    if mode == "crop":
-        vf = (
-            "scale=1080:1920:force_original_aspect_ratio=increase,"
-            "crop=1080:1920,setsar=1,fps=30,subtitles=cap.ass:fontsdir=fonts"
-        )
-        filt = f"[0:v]{vf}[v]"
-    else:
-        filt = (
-            "[0:v]split=2[a][b];"
-            "[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
-            "gblur=sigma=26,eq=brightness=-0.16:saturation=0.92[bg];"
-            "[b]scale=1080:-2:flags=lanczos[fg];"
-            "[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,fps=30,"
-            "subtitles=cap.ass:fontsdir=fonts[v]"
-        )
+    vf = _vert_filter("crop" if mode == "crop" else "blur", ",subtitles=cap.ass:fontsdir=fonts")
+    filt = f"[0:v]{vf}[v]"
     args = [
         "-i", os.path.abspath(src),
         "-filter_complex", filt,

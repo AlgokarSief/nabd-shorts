@@ -6,6 +6,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import urllib.request
 import zipfile
 
@@ -105,8 +106,8 @@ def ensure_engine(model_dir: str, on_progress=None):
         return find_cli(model_dir)
     zip_path = os.path.join(model_dir, "whisper-engine.zip")
     if on_progress:
-        on_progress(0, "بينزّل محرك التفريغ (٩ ميجا)…")
-    _download(ENGINE_URL, zip_path, on_progress, "بينزّل محرك التفريغ (٩ ميجا)…")
+        on_progress(0, "بينزّل ملف تفريغ الكلام…")
+    _download(ENGINE_URL, zip_path, on_progress, "بينزّل ملف تفريغ الكلام…")
     root = engine_dir(model_dir)
     os.makedirs(root, exist_ok=True)
     with zipfile.ZipFile(zip_path) as z:
@@ -117,7 +118,7 @@ def ensure_engine(model_dir: str, on_progress=None):
         pass
     cli = find_cli(model_dir)
     if not cli:
-        raise ASRError("فك الضغط مش لاقي whisper-cli. جرّب تنزّل تاني.")
+        raise ASRError("الملف ناقص. جرّب تنزّله تاني من الإعدادات.")
     if os.name != "nt":
         try:
             os.chmod(cli, 0o755)
@@ -131,9 +132,9 @@ def ensure_model(model_dir: str, key: str, on_progress=None):
         return model_path(model_dir, key)
     info = MODELS.get(key, MODELS["accurate"])
     if on_progress:
-        on_progress(0, f"بينزّل نموذج {info['label']}…")
+        on_progress(0, f"بينزّل ملف تفريغ الكلام — {info['label']}…")
     path = model_path(model_dir, key)
-    _download(info["url"], path, on_progress, f"بينزّل نموذج {info['label']}…")
+    _download(info["url"], path, on_progress, f"بينزّل ملف تفريغ الكلام — {info['label']}…")
     return path
 
 
@@ -155,10 +156,10 @@ def transcribe(
 ):
     cli = find_cli(model_dir)
     if not cli:
-        raise ASRError("محرك التفريغ مش متحمّل.")
+        raise ASRError("ملف تفريغ الكلام مش موجود. نزّله من الإعدادات الأول.")
     model = model_path(model_dir, key)
     if not has_model(model_dir, key):
-        raise ASRError("نموذج التفريغ مش متحمّل.")
+        raise ASRError("ملف تفريغ الكلام مش موجود. نزّله من الإعدادات الأول.")
 
     out_base = os.path.join(workdir, "asr")
     cmd = [
@@ -187,11 +188,12 @@ def transcribe(
         errf.seek(0)
         log = errf.read()
     if code != 0:
-        raise ASRError("التفريغ وقف. " + " | ".join(log.strip().splitlines()[-3:]))
+        print(" | ".join(log.strip().splitlines()[-3:]), file=sys.stderr)
+        raise ASRError("سماع الفيديو وقف. جرّب تاني.")
 
     json_path = out_base + ".json"
     if not os.path.exists(json_path):
-        raise ASRError("مفيش نتيجة تفريغ.")
+        raise ASRError("مفيش كلام اتكتب من الفيديو. جرّب فيديو فيه صوت واضح.")
     with open(json_path, "r", encoding="utf-8") as f:
         data = json.load(f)
 

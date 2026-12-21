@@ -79,15 +79,15 @@ def analyze(src: str, target: float = 25.0, count: int = 5, on_progress=None, wo
             on_progress(pct, msg)
 
     work = workdir or tempfile.mkdtemp(prefix="nabd_hl_")
-    step(4, "بيقرا الصوت…")
+    step(4, "بيسمع الفيديو…")
     wav = os.path.join(work, "hl.wav")
     render.extract_audio(src, wav)
     rms, sr, total = _rms_curve(wav)
     if not rms or total < 3:
         return []
-    step(35, "بيدوّر على تغيّر المشاهد…")
+    step(35, "بيدوّر على اللقطات…")
     scenes = _scene_times(src, work)
-    step(55, "بيحسب أحسن اللقطات…")
+    step(55, "بيختار أحسن اللقطات…")
 
     # تطبيع الطاقة
     ordered = sorted(rms)

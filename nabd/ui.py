@@ -271,15 +271,15 @@ class CaptionPage(QWidget):
         lay = QVBoxLayout(inner)
         lay.setContentsMargins(22, 18, 22, 22)
         lay.setSpacing(14)
-        lay.addWidget(page_header("كابشن من فيديو", "الفيديو بيتسمع، الكلام بيتكتب، وانت بتعدّل، والشورت بيطلع جاهز."))
+        lay.addWidget(page_header("اكتب الكلام اللي في الفيديو", "بتختار فيديو، والبرنامج يسمعه ويكتب اللي بيتقال فيه، وانت تصلّح الكلام، والشورت يطلع جاهز."))
 
         # 1) الفيديو
         c1, l1 = card()
-        l1.addWidget(card_title("١. الفيديو"))
+        l1.addWidget(card_title("١. اختار الفيديو"))
         row = QHBoxLayout()
         self.btn_pick = make_button("اختار فيديو")
         self.btn_pick.clicked.connect(self.pick_video)
-        self.lbl_video = QLabel("لسه مفيش فيديو")
+        self.lbl_video = QLabel("مفيش فيديو لسه")
         self.lbl_video.setObjectName("muted")
         row.addWidget(self.btn_pick)
         row.addWidget(self.lbl_video, 1)
@@ -293,7 +293,7 @@ class CaptionPage(QWidget):
         top = QHBoxLayout()
         top.addWidget(card_title("٢. الكلام اللي بيتقال"))
         top.addStretch(1)
-        self.pill_model = QLabel("النموذج")
+        self.pill_model = QLabel("ملف تفريغ الكلام")
         self.pill_model.setObjectName("pillwarn")
         top.addWidget(self.pill_model)
         l2.addLayout(top)
@@ -307,7 +307,7 @@ class CaptionPage(QWidget):
         self.combo_lang = QComboBox()
         for key, label in asr.LANGS.items():
             self.combo_lang.addItem(label, key)
-        self.btn_download = make_button("نزّل النموذج")
+        self.btn_download = make_button("نزّل ملف تفريغ الكلام")
         self.btn_download.clicked.connect(self.download_model)
         self.btn_asr = make_button("اسمع الفيديو واكتب الكلام", primary=True)
         self.btn_asr.clicked.connect(self.run_asr)
@@ -346,11 +346,11 @@ class CaptionPage(QWidget):
         l2.addWidget(self.table)
 
         row3 = QHBoxLayout()
-        b_del = make_button("امسح المقطع المختار")
+        b_del = make_button("امسح اللقطة المختارة")
         b_del.clicked.connect(self.delete_row)
-        b_add = make_button("+ مقطع")
+        b_add = make_button("+ لقطة")
         b_add.clicked.connect(self.add_row)
-        self.lbl_count = QLabel("مفيش مقاطع")
+        self.lbl_count = QLabel("مفيش لقطات")
         self.lbl_count.setObjectName("dim")
         row3.addWidget(b_del)
         row3.addWidget(b_add)
@@ -360,15 +360,15 @@ class CaptionPage(QWidget):
 
         # 3) الشكل والتصدير
         c3, l3 = card()
-        l3.addWidget(card_title("٣. الشكل والتصدير"))
+        l3.addWidget(card_title("٣. شكل الفيديو"))
         row4 = QHBoxLayout()
-        row4.addWidget(QLabel("الفيديو:"))
+        row4.addWidget(QLabel("الشكل:"))
         self.combo_mode = QComboBox()
-        self.combo_mode.addItem("خلفية مموّهة (الفيديو كامل)", "blur")
-        self.combo_mode.addItem("قص كامل الشاشة (زوم)", "crop")
+        self.combo_mode.addItem("الخلفية", "blur")
+        self.combo_mode.addItem("الفيديو يملأ الشاشة", "crop")
         row4.addWidget(self.combo_mode)
         row4.addSpacing(12)
-        row4.addWidget(QLabel("حجم الكلام:"))
+        row4.addWidget(QLabel("كبر الخط:"))
         self.spin_size = QSpinBox()
         self.spin_size.setRange(64, 132)
         self.spin_size.setSingleStep(4)
@@ -413,11 +413,11 @@ class CaptionPage(QWidget):
         key = self.combo_model.currentData()
         ok = asr.ready(s["model_dir"], key)
         if ok:
-            self.pill_model.setText("النموذج جاهز")
+            self.pill_model.setText("ملف تفريغ الكلام جاهز")
             self.pill_model.setObjectName("pillok")
             self.btn_download.setVisible(False)
         else:
-            self.pill_model.setText("النموذج مش متحمّل")
+            self.pill_model.setText("ملف تفريغ الكلام مش موجود")
             self.pill_model.setObjectName("pillwarn")
             self.btn_download.setVisible(True)
         self.pill_model.style().unpolish(self.pill_model)
@@ -438,7 +438,7 @@ class CaptionPage(QWidget):
         self.lbl_video.setText(os.path.basename(path))
         self.lbl_video.setToolTip(path)
         self.lbl_info.setText(
-            f"{config.human_dur(info['duration'])} • {info['width']}×{info['height']}"
+            _size_line(info)
         )
         self.btn_asr.setEnabled(asr.ready(self._settings()["model_dir"], self.combo_model.currentData()))
         p = self.win.library.upsert_project(path, info)
@@ -447,11 +447,11 @@ class CaptionPage(QWidget):
         if self.segs:
             self.fill_table()
             self.lbl_count.setText(
-                f"{len(self.segs)} مقطع محفوظ من قبل — عدّل أو ابدأ تفريغ جديد"
+                f"{len(self.segs)} لقطة محفوظة من قبل — عدّل أو اسمع الفيديو من جديد"
             )
         else:
             self.table.setRowCount(0)
-            self.lbl_count.setText("مفيش مقاطع")
+            self.lbl_count.setText("مفيش لقطات")
         if p.get("settings"):
             st = p["settings"]
             idx = self.combo_mode.findData(st.get("mode", "blur"))
@@ -465,7 +465,7 @@ class CaptionPage(QWidget):
         s = self._settings()
         self.pbar.setVisible(True)
         self.status.setVisible(True)
-        self.status.setText("بينزّل النموذج…")
+        self.status.setText("بينزّل ملف تفريغ الكلام…")
         self.btn_download.setEnabled(False)
 
         def job(prog):
@@ -479,7 +479,7 @@ class CaptionPage(QWidget):
         self.status.setVisible(False)
         self.btn_download.setEnabled(True)
         self.refresh_model_state()
-        QMessageBox.information(self, "تم", "النموذج اتحمّل. تقدر تسمع الفيديو دلوقتي.")
+        QMessageBox.information(self, "تم", "ملف تفريغ الكلام اتحمّل. تقدر تسمع الفيديو دلوقتي.")
 
     def run_asr(self):
         if not self.video_path:
@@ -534,7 +534,7 @@ class CaptionPage(QWidget):
             self.table.setItem(i, 1, b)
             self.table.setItem(i, 2, c)
             self.table.setRowHeight(i, 34)
-        self.lbl_count.setText(f"{len(self.segs)} مقطع — عدّل الكلام براحتك قبل الرندر")
+        self.lbl_count.setText(f"{len(self.segs)} لقطة — عدّل الكلام براحتك قبل ما تعمل الفيديو")
         self.btn_render.setEnabled(bool(self.segs))
 
     def delete_row(self):
@@ -543,7 +543,7 @@ class CaptionPage(QWidget):
             self.table.removeRow(r)
             if 0 <= r < len(self.segs):
                 self.segs.pop(r)
-        self.lbl_count.setText(f"{len(self.segs)} مقطع")
+        self.lbl_count.setText(f"{len(self.segs)} لقطة")
         self.btn_render.setEnabled(bool(self.table.rowCount()))
 
     def add_row(self):
@@ -627,13 +627,13 @@ class CaptionPage(QWidget):
         dur = info.get("duration") or proj.get("duration") or 0
         w = info.get("width") or proj.get("width") or 0
         h = info.get("height") or proj.get("height") or 0
-        self.lbl_info.setText(f"{config.human_dur(dur)} • {w}×{h}" if w else config.human_dur(dur))
+        self.lbl_info.setText(_size_line({"duration": dur, "width": w, "height": h}))
         self.segs = [dict(s) for s in proj.get("segments", [])]
         if self.segs:
             self.fill_table()
         else:
             self.table.setRowCount(0)
-            self.lbl_count.setText("مفيش مقاطع — دوس «اسمع الفيديو واكتب الكلام»")
+            self.lbl_count.setText("مفيش لقطات — دوس «اسمع الفيديو واكتب الكلام»")
         key = proj.get("model_key")
         if key:
             i = self.combo_model.findData(key)
@@ -670,6 +670,22 @@ class CaptionPage(QWidget):
         self.btn_render.setEnabled(bool(self.table.rowCount()))
         self.btn_download.setEnabled(True)
         QMessageBox.warning(self, "حصلت مشكلة", msg)
+
+
+def _size_line(info: dict) -> str:
+    """مدة الفيديو وشكله بكلام عادي."""
+    dur = config.human_dur(info.get("duration") or 0)
+    w = info.get("width") or 0
+    h = info.get("height") or 0
+    if not w or not h:
+        return dur
+    if h > w:
+        shape = "عمودي"
+    elif h == w:
+        shape = "مربع"
+    else:
+        shape = "بالعرض"
+    return f"{dur} • {shape}"
 
 
 def _parse_time(text: str) -> float:
@@ -712,7 +728,7 @@ class ResultBox(QFrame):
         right.addStretch(1)
         btns = QHBoxLayout()
         self.b_play = make_button("شغّل الفيديو", primary=True)
-        self.b_open = make_button("افتح الفولدر")
+        self.b_open = make_button("افتح مكان الملف")
         btns.addWidget(self.b_play)
         btns.addWidget(self.b_open)
         btns.addStretch(1)
@@ -754,7 +770,7 @@ class ScriptPage(QWidget):
         lay = QVBoxLayout(inner)
         lay.setContentsMargins(22, 18, 22, 22)
         lay.setSpacing(14)
-        lay.addWidget(page_header("من سكريبت", "اكتب الكلام، البرنامج يولّد الصوت المصري ويكتب الكابشن ويطلع الشورت."))
+        lay.addWidget(page_header("اعمل فيديو من كلام بتكتبه", "بتكتب الكلام اللي عايز تقوله، والبرنامج يعمل الصوت ويحطه على الفيديو مع الكتابة."))
 
         c1, l1 = card()
         l1.addWidget(card_title("الكلام"))
@@ -796,7 +812,7 @@ class ScriptPage(QWidget):
         row2 = QHBoxLayout()
         row2.addWidget(QLabel("الخلفية:"))
         self.combo_bg = QComboBox()
-        self.combo_bg.addItem("تدرج جاهز", "gradient")
+        self.combo_bg.addItem("خلفية جاهزة من البرنامج", "gradient")
         self.combo_bg.addItem("صورة من جهازك", "image")
         self.combo_bg.addItem("فيديو من جهازك", "video")
         self.combo_bg.currentIndexChanged.connect(self._bg_changed)
@@ -808,7 +824,7 @@ class ScriptPage(QWidget):
 
         c3, l3 = card()
         row3 = QHBoxLayout()
-        l3.addWidget(card_title("التصدير"))
+        l3.addWidget(card_title("اعمل الفيديو"))
         self.btn_make = make_button("اعمل الفيديو", primary=True)
         self.btn_make.clicked.connect(self.run)
         row3.addStretch(1)
@@ -832,7 +848,7 @@ class ScriptPage(QWidget):
 
     def _count(self):
         n = len([x for x in self.edit.toPlainText().splitlines() if x.strip()])
-        self.lbl_lines.setText(f"{n} سطر — كل سطر هيبقى كابشن")
+        self.lbl_lines.setText(f"{n} سطر — كل سطر هيطلع لوحده على الشاشة")
 
     def _rate_label(self, v):
         self.lbl_rate.setText("عادي" if v == 0 else (f"أسرع {v}%" if v > 0 else f"أبطأ {abs(v)}%"))
@@ -926,14 +942,14 @@ class HighlightsPage(QWidget):
         lay = QVBoxLayout(inner)
         lay.setContentsMargins(22, 18, 22, 22)
         lay.setSpacing(14)
-        lay.addWidget(page_header("لقطات من فيديو طويل", "البرنامج يسمع الفيديو ويقترح أحسن اللقطات، وانت تختار اللي يتقص."))
+        lay.addWidget(page_header("طلّع شورتس من فيديو طويل", "بتختار فيديو طويل، والبرنامج يدوّر على أحسن اللقطات، وانت تختار اللي تعمله شورت."))
 
         c1, l1 = card()
-        l1.addWidget(card_title("١. الفيديو"))
+        l1.addWidget(card_title("١. اختار الفيديو"))
         row = QHBoxLayout()
         b = make_button("اختار فيديو")
         b.clicked.connect(self.pick_video)
-        self.lbl_video = QLabel("لسه مفيش فيديو")
+        self.lbl_video = QLabel("مفيش فيديو لسه")
         self.lbl_video.setObjectName("muted")
         self.lbl_info = QLabel("")
         self.lbl_info.setObjectName("dim")
@@ -956,13 +972,13 @@ class HighlightsPage(QWidget):
         self.spin_count.setValue(4)
         row2.addWidget(self.spin_count)
         row2.addSpacing(10)
-        row2.addWidget(QLabel("القص:"))
+        row2.addWidget(QLabel("الشكل:"))
         self.combo_mode = QComboBox()
-        self.combo_mode.addItem("خلفية مموّهة", "blur")
-        self.combo_mode.addItem("قص كامل الشاشة", "crop")
+        self.combo_mode.addItem("الخلفية", "blur")
+        self.combo_mode.addItem("الفيديو يملأ الشاشة", "crop")
         row2.addWidget(self.combo_mode)
         row2.addStretch(1)
-        self.btn_analyze = make_button("حلّل الفيديو", primary=True)
+        self.btn_analyze = make_button("دوّر على أحسن لقطات", primary=True)
         self.btn_analyze.clicked.connect(self.run_analyze)
         row2.addWidget(self.btn_analyze)
         l1.addLayout(row2)
@@ -976,9 +992,9 @@ class HighlightsPage(QWidget):
         l1.addWidget(self.status)
 
         c2, l2 = card()
-        l2.addWidget(card_title("٢. اللقطات المقترحة"))
+        l2.addWidget(card_title("٢. اللقطات اللي لقاها"))
         self.table = QTableWidget(0, 3)
-        self.table.setHorizontalHeaderLabels(["اللقطة", "المدة", "النتيجة"])
+        self.table.setHorizontalHeaderLabels(["اللقطة", "المدة", "التقييم"])
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setMinimumHeight(230)
@@ -1008,7 +1024,7 @@ class HighlightsPage(QWidget):
         self.status2.setVisible(False)
         l2.addWidget(self.pbar2)
         l2.addWidget(self.status2)
-        self.btn_open_out = make_button("افتح فولدر الشورتس")
+        self.btn_open_out = make_button("افتح مكان الشورتس")
         self.btn_open_out.clicked.connect(self._open_out)
         self.btn_open_out.setVisible(False)
         l2.addWidget(self.btn_open_out, 0, Qt.AlignLeft)
@@ -1031,7 +1047,7 @@ class HighlightsPage(QWidget):
         info = config.probe(path)
         self.lbl_video.setText(os.path.basename(path))
         self.lbl_video.setToolTip(path)
-        self.lbl_info.setText(f"{config.human_dur(info['duration'])} • {info['width']}×{info['height']}")
+        self.lbl_info.setText(_size_line(info))
 
     def run_analyze(self):
         if not self.video_path:
@@ -1105,7 +1121,7 @@ class HighlightsPage(QWidget):
             for i, c in enumerate(picked):
                 name = f"{base}_short{i + 1}.mp4"
                 path = os.path.join(out_dir, name)
-                prog(int(100 * i / len(picked)), f"بيقص اللقطة {i + 1} من {len(picked)}…")
+                prog(int(100 * i / len(picked)), f"بيعمل اللقطة {i + 1} من {len(picked)}…")
                 render.cut_clip(self.video_path, c["start"], c["end"], path, mode=mode)
                 outs.append(path)
             return outs
@@ -1152,10 +1168,10 @@ class SettingsPage(QWidget):
         lay = QVBoxLayout(inner)
         lay.setContentsMargins(22, 18, 22, 22)
         lay.setSpacing(14)
-        lay.addWidget(page_header("الإعدادات", "مكان النموذج، مكان الفيديوهات، وتجربة الصوت."))
+        lay.addWidget(page_header("الإعدادات", "مكان ملف تفريغ الكلام، ومكان الشورتس اللي بتطلع، وتجربة الصوت."))
 
         c1, l1 = card()
-        l1.addWidget(card_title("نموذج تفريغ الكلام"))
+        l1.addWidget(card_title("ملف تفريغ الكلام"))
         row = QHBoxLayout()
         self.lbl_dir = QLabel("")
         self.lbl_dir.setObjectName("muted")
@@ -1167,7 +1183,7 @@ class SettingsPage(QWidget):
         l1.addLayout(row)
 
         row2 = QHBoxLayout()
-        row2.addWidget(QLabel("النموذج:"))
+        row2.addWidget(QLabel("الملف:"))
         self.combo_model = QComboBox()
         for key, info in asr.MODELS.items():
             self.combo_model.addItem(info["label"], key)
@@ -1176,16 +1192,16 @@ class SettingsPage(QWidget):
         self.pill = QLabel("")
         self.pill.setObjectName("pillwarn")
         row2.addWidget(self.pill)
-        self.btn_dl = make_button("نزّل النموذج")
+        self.btn_dl = make_button("نزّل ملف تفريغ الكلام")
         self.btn_dl.clicked.connect(self.download)
         row2.addWidget(self.btn_dl)
-        self.btn_del = make_button("امسح النموذج")
+        self.btn_del = make_button("امسح الملف")
         self.btn_del.clicked.connect(self.delete_model)
         row2.addWidget(self.btn_del)
         row2.addStretch(1)
         l1.addLayout(row2)
         hint = QLabel(
-            "التفريغ بيشتغل على جهازك من غير نت. التنزيل مرة واحدة بس، وبعدها البرنامج مش محتاج إنترنت للتفريغ."
+            "سماع الفيديو وكتابة الكلام بيشتغل على جهازك من غير نت. التنزيل مرة واحدة بس."
         )
         hint.setObjectName("dim")
         hint.setWordWrap(True)
@@ -1195,7 +1211,7 @@ class SettingsPage(QWidget):
         l1.addWidget(self.pbar)
 
         c2, l2 = card()
-        l2.addWidget(card_title("مكان الفيديوهات الجاهزة"))
+        l2.addWidget(card_title("مكان الشورتس اللي بتعملها"))
         row3 = QHBoxLayout()
         self.lbl_out = QLabel("")
         self.lbl_out.setObjectName("muted")
@@ -1213,13 +1229,13 @@ class SettingsPage(QWidget):
         self.combo_voice = QComboBox()
         for key, (_v, label) in tts.VOICES.items():
             self.combo_voice.addItem(label, key)
-        b3 = make_button("ولّد الصوت")
+        b3 = make_button("اسمع الصوت")
         b3.clicked.connect(self.test_voice)
         row4.addWidget(self.edit_test, 1)
         row4.addWidget(self.combo_voice)
         row4.addWidget(b3)
         l3.addLayout(row4)
-        self.lbl_voice = QLabel("الصوت محتاج إنترنت (خدمة مايكروسوفت).")
+        self.lbl_voice = QLabel("الصوت محتاج إنترنت.")
         self.lbl_voice.setObjectName("dim")
         l3.addWidget(self.lbl_voice)
 
@@ -1244,21 +1260,15 @@ class SettingsPage(QWidget):
         idx = 1 if s.get("model_key") == "accurate" else 0
         self.combo_model.setCurrentIndex(idx)
         ok = asr.ready(s["model_dir"], s["model_key"])
-        self.pill.setText("جاهز" if ok else "مش متحمّل")
+        self.pill.setText("جاهز" if ok else "مش موجود")
         self.pill.setObjectName("pillok" if ok else "pillwarn")
         self.pill.style().unpolish(self.pill)
         self.pill.style().polish(self.pill)
         self.btn_dl.setVisible(not ok)
         self.btn_del.setVisible(ok)
-        try:
-            ff = config.ffmpeg_exe()
-        except Exception:
-            ff = "مش موجود"
         self.lbl_about.setText(
-            f"{config.APP_NAME} {config.APP_VERSION} — برنامج يصنع شورتس عمودية {config.W}×{config.H}.\n"
-            f"ffmpeg: {ff}\n"
-            f"عدد أنوية المعالج المستخدمة في التفريغ: {s['threads']}\n"
-            "الصوت بيحتاج إنترنت. التفريغ والرندر بيشتغلوا على الجهاز."
+            f"{config.APP_NAME} {config.APP_VERSION} — بيعمل شورتس عمودية جاهزة من فيديو عندك أو من كلام بتكتبه.\n"
+            "الصوت بيحتاج إنترنت. باقي الشغل بيتم على جهازك."
         )
 
     def _save_model_key(self):
@@ -1270,7 +1280,7 @@ class SettingsPage(QWidget):
 
     def change_dir(self):
         s = config.load_settings()
-        d = QFileDialog.getExistingDirectory(self, "اختار فولدر النموذج", s["model_dir"])
+        d = QFileDialog.getExistingDirectory(self, "اختار فولدر ملف تفريغ الكلام", s["model_dir"])
         if d:
             s["model_dir"] = d
             config.save_settings(s)
@@ -1329,7 +1339,7 @@ class SettingsPage(QWidget):
         if not text:
             return
         voice = self.combo_voice.currentData()
-        self.lbl_voice.setText("بيولّد…")
+        self.lbl_voice.setText("بيجهّز…")
         out = os.path.join(tempfile.gettempdir(), "nabd_voice_test.mp3")
 
         def job(prog):
@@ -1345,7 +1355,7 @@ class SettingsPage(QWidget):
         self._worker.start()
 
     def _voice_done(self, path):
-        self.lbl_voice.setText("اتولّد — بيتشغّل دلوقتي.")
+        self.lbl_voice.setText("جاهز — بيتشغّل دلوقتي.")
         open_path(path)
 
 
@@ -1370,7 +1380,7 @@ class LibraryPage(QWidget):
         lay = QVBoxLayout(inner)
         lay.setContentsMargins(22, 18, 22, 22)
         lay.setSpacing(14)
-        lay.addWidget(page_header("مكتبتي", "كل فيديو ضفته محفوظ هنا بتفريغه — وكل شورت عملته تلاقيه من غير ما تدوّر في الفولدرات."))
+        lay.addWidget(page_header("مكتبتي", "كل فيديو ضفته محفوظ هنا مع الكلام اللي اتكتب منه — وكل شورت عملته تلاقيه من غير ما تدوّر في الفولدرات."))
 
         c1, l1 = card()
         top = QHBoxLayout()
@@ -1382,7 +1392,7 @@ class LibraryPage(QWidget):
         l1.addLayout(top)
 
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["الاسم", "الحالة", "المدة", "التفريغ"])
+        self.table.setHorizontalHeaderLabels(["الاسم", "الحالة", "المدة", "الكلام اللي اتكتب"])
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
@@ -1398,11 +1408,11 @@ class LibraryPage(QWidget):
         l1.addWidget(self.table)
 
         row = QHBoxLayout()
-        b_open = make_button("افتح المشروع", primary=True)
+        b_open = make_button("افتح الفيديو", primary=True)
         b_open.clicked.connect(self.open_selected)
         b_del = make_button("امسح من المكتبة")
         b_del.clicked.connect(self.delete_selected)
-        b_dir = make_button("افتح الفولدر")
+        b_dir = make_button("افتح مكان الملف")
         b_dir.clicked.connect(self.open_folder_selected)
         row.addWidget(b_open)
         row.addWidget(b_del)
@@ -1434,9 +1444,9 @@ class LibraryPage(QWidget):
         l2.addWidget(self.out_table)
 
         row2 = QHBoxLayout()
-        b_play = make_button("شغّل", primary=True)
+        b_play = make_button("شغّل الشورت", primary=True)
         b_play.clicked.connect(self.play_output)
-        b_ofolder = make_button("افتح الفولدر")
+        b_ofolder = make_button("افتح مكان الملف")
         b_ofolder.clicked.connect(self.output_folder)
         b_odel = make_button("امسح من القائمة")
         b_odel.clicked.connect(self.delete_output)
@@ -1474,7 +1484,7 @@ class LibraryPage(QWidget):
                 status = QTableWidgetItem("جاهز")
                 status.setForeground(QColor(config.C_OK))
             else:
-                status = QTableWidgetItem("مستني تفريغ")
+                status = QTableWidgetItem("مستني الكلام")
                 status.setForeground(QColor(config.C_MUTED))
             status.setTextAlignment(Qt.AlignCenter)
             self.table.setItem(i, 1, status)
@@ -1484,14 +1494,14 @@ class LibraryPage(QWidget):
             dur.setForeground(QColor(config.C_MUTED))
             self.table.setItem(i, 2, dur)
 
-            seg_item = QTableWidgetItem(f"{len(segs)} مقطع" if segs else "—")
+            seg_item = QTableWidgetItem(f"{len(segs)} لقطة" if segs else "—")
             seg_item.setTextAlignment(Qt.AlignCenter)
             seg_item.setForeground(QColor(config.C_MUTED))
             self.table.setItem(i, 3, seg_item)
             self.table.setRowHeight(i, 38)
 
         missing = sum(1 for p in projects if not lib.exists(p.get("path", "")))
-        txt = f"{len(projects)} فيديو" if projects else "لسه مفيش فيديوهات — ضيف واحد من «كابشن من فيديو»"
+        txt = f"{len(projects)} فيديو" if projects else "لسه مفيش فيديوهات — ضيف واحد من «اكتب الكلام اللي في الفيديو»"
         if missing:
             txt += f" • {missing} ملف مش موجود"
         self.lbl_count.setText(txt)
@@ -1499,7 +1509,7 @@ class LibraryPage(QWidget):
         outs = lib.outputs()
         self._outs = outs
         self.out_table.setRowCount(len(outs))
-        kinds = {"caption": "كابشن من فيديو", "script": "من سكريبت", "clip": "لقطة مقصوصة"}
+        kinds = {"caption": "كلام من فيديو", "script": "فيديو من كلام", "clip": "لقطة من فيديو"}
         for i, o in enumerate(outs):
             n = QTableWidgetItem(o.get("name") or os.path.basename(o.get("path", "")))
             n.setToolTip(o.get("path", ""))
@@ -1544,7 +1554,7 @@ class LibraryPage(QWidget):
             ans = QMessageBox.question(
                 self,
                 "الملف مش موجود",
-                "الملف مش في مكانه:\n" + path + "\n\nتحب تحدده من مكانه الجديد؟ (التفريغ هيفضل زي ما هو)",
+                "الملف مش في مكانه:\n" + path + "\n\nتحب تحدده من مكانه الجديد؟ (الكلام اللي اتكتب هيفضل زي ما هو)",
                 QMessageBox.Yes | QMessageBox.No,
             )
             if ans != QMessageBox.Yes:
@@ -1565,7 +1575,7 @@ class LibraryPage(QWidget):
         ans = QMessageBox.question(
             self,
             "امسح من المكتبة",
-            "تشيل «" + str(p.get("name", "")) + "» من المكتبة؟\nالملف نفسه مش هيتمسح من الجهاز، وتفريغه هيتشال من القايمة.",
+            "تشيل «" + str(p.get("name", "")) + "» من المكتبة؟\nالملف نفسه مش هيتمسح من الجهاز، والكلام اللي اتكتب هيتشال من القايمة.",
             QMessageBox.Yes | QMessageBox.No,
         )
         if ans == QMessageBox.Yes:
@@ -1669,7 +1679,7 @@ class MainWindow(QMainWindow):
             self.stack.addWidget(page)
 
         for i, (text, kind) in enumerate(
-            [("مكتبتي", "library"), ("كابشن من فيديو", "caption"), ("من سكريبت", "script"), ("لقطات من فيديو", "clips"), ("الإعدادات", "gear")]
+            [("مكتبتي", "library"), ("اكتب كلام الفيديو", "caption"), ("فيديو من كلامك", "script"), ("شورتس من فيديو طويل", "clips"), ("الإعدادات", "gear")]
         ):
             b = NavButton(text, kind)
             b.clicked.connect(lambda _=False, idx=i: self.go(idx))
@@ -1677,7 +1687,7 @@ class MainWindow(QMainWindow):
             self.nav_buttons.append(b)
 
         sl.addStretch(1)
-        note = QLabel("الصوت محتاج نت.\nالتفريغ والرندر على جهازك.")
+        note = QLabel("الصوت محتاج نت.\nالباقي كله بيتم على جهازك.")
         note.setObjectName("dim")
         note.setWordWrap(True)
         sl.addWidget(note)

@@ -11,7 +11,7 @@ import sys
 
 APP_NAME = "نبض شورتس"
 APP_NAME_EN = "Nabd Shorts"
-APP_VERSION = "1.0.1"
+APP_VERSION = "1.0.2"
 
 # ------------------------------------------------------------------ ألوان
 C_BG = "#0E1117"
@@ -179,7 +179,7 @@ def ffmpeg_exe() -> str:
         if c and os.path.exists(c):
             _FFMPEG = c
             return c
-    raise RuntimeError("مش لاقي ffmpeg جنب البرنامج.")
+    raise RuntimeError("في ملف ناقص في البرنامج. نزّل البرنامج تاني.")
 
 
 def run(cmd, timeout=None, cwd=None):

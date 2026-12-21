@@ -18,6 +18,16 @@ ENGINE_URL = (
 )
 
 MODELS = {
+    "egyptian": {
+        "file": "ggml-ar-turbo-q5_0.bin",
+        "urls": [
+            "https://github.com/AlgokarSief/nabd-shorts/releases/download/models-v1/ggml-ar-turbo-q5_0.bin",
+            "https://huggingface.co/JoaoZaokk/whisper-large-v3-turbo-arabic-dialectal-v2-ggml/resolve/main/ggml-whisper-large-v3-turbo-arabic-dialectal-v2-q5_0.bin",
+        ],
+        "bytes": 574041195,
+        "label": "مصري — 574 ميجا",
+        "hint": "مدرّب على اللهجة المصرية، أدق في الكلام العامي",
+    },
     "fast": {
         "file": "ggml-small-q5_1.bin",
         "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
@@ -67,14 +77,14 @@ def find_cli(model_dir: str) -> str:
 
 
 def model_path(model_dir: str, key: str) -> str:
-    return os.path.join(model_dir, MODELS.get(key, MODELS["accurate"])["file"])
+    return os.path.join(model_dir, MODELS.get(key, MODELS["egyptian"])["file"])
 
 
 def has_model(model_dir: str, key: str) -> bool:
     p = model_path(model_dir, key)
     if not os.path.exists(p):
         return False
-    want = MODELS.get(key, MODELS["accurate"])["bytes"]
+    want = MODELS.get(key, MODELS["egyptian"])["bytes"]
     return abs(os.path.getsize(p) - want) < 1024 * 1024
 
 
@@ -130,12 +140,23 @@ def ensure_engine(model_dir: str, on_progress=None):
 def ensure_model(model_dir: str, key: str, on_progress=None):
     if has_model(model_dir, key):
         return model_path(model_dir, key)
-    info = MODELS.get(key, MODELS["accurate"])
+    info = MODELS.get(key, MODELS["egyptian"])
+    label = f"بينزّل ملف تفريغ الكلام — {info['label']}…"
     if on_progress:
-        on_progress(0, f"بينزّل ملف تفريغ الكلام — {info['label']}…")
+        on_progress(0, label)
     path = model_path(model_dir, key)
-    _download(info["url"], path, on_progress, f"بينزّل ملف تفريغ الكلام — {info['label']}…")
-    return path
+    urls = info.get("urls") or [info["url"]]
+    last = None
+    for url in urls:
+        try:
+            _download(url, path, on_progress, label)
+            if has_model(model_dir, key):
+                return path
+            last = ASRError("الملف اللي اتنزل مش كامل. جرّب تنزّله تاني.")
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+            continue
+    raise last if isinstance(last, Exception) else ASRError("التنزيل فشل. جرّب تاني.")
 
 
 def ensure_all(model_dir: str, key: str, on_progress=None):

@@ -11,7 +11,7 @@ import sys
 
 APP_NAME = "نبض شورتس"
 APP_NAME_EN = "Nabd Shorts"
-APP_VERSION = "1.0.2"
+APP_VERSION = "1.0.3"
 
 # ------------------------------------------------------------------ ألوان
 C_BG = "#0E1117"
@@ -119,7 +119,7 @@ def default_threads() -> int:
 # ------------------------------------------------------------------ إعدادات
 DEFAULTS = {
     "model_dir": "",
-    "model_key": "accurate",
+    "model_key": "egyptian",
     "output_dir": "",
     "voice": "male",
     "rate": 0,

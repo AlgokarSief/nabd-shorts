@@ -302,7 +302,9 @@ class CaptionPage(QWidget):
         self.combo_model = QComboBox()
         for key, info in asr.MODELS.items():
             self.combo_model.addItem(info["label"], key)
-        self.combo_model.setCurrentIndex(1 if config.load_settings().get("model_key") == "accurate" else 0)
+        _mk = config.load_settings().get("model_key", "egyptian")
+        _mi = self.combo_model.findData(_mk)
+        self.combo_model.setCurrentIndex(_mi if _mi >= 0 else 0)
         self.combo_model.currentIndexChanged.connect(self._on_model_change)
         self.combo_lang = QComboBox()
         for key, label in asr.LANGS.items():
@@ -1273,8 +1275,8 @@ class SettingsPage(QWidget):
         s = config.load_settings()
         self.lbl_dir.setText(s["model_dir"])
         self.lbl_out.setText(s["output_dir"])
-        idx = 1 if s.get("model_key") == "accurate" else 0
-        self.combo_model.setCurrentIndex(idx)
+        idx = self.combo_model.findData(s.get("model_key", "egyptian"))
+        self.combo_model.setCurrentIndex(idx if idx >= 0 else 0)
         ok = asr.ready(s["model_dir"], s["model_key"])
         self.pill.setText("جاهز" if ok else "مش موجود")
         self.pill.setObjectName("pillok" if ok else "pillwarn")

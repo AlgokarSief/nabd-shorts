@@ -39,8 +39,8 @@ MODELS = {
         "file": "ggml-large-v3-turbo-q5_0.bin",
         "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
         "bytes": 574041195,
-        "label": "دقيق — 574 ميجا",
-        "hint": "أبطأ، بيفهم العامية المصرية أحسن",
+        "label": "عام — 574 ميجا",
+        "hint": "للفيديوهات اللي مش بالمصري",
     },
 }
 

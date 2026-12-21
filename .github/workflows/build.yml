@@ -40,17 +40,18 @@ jobs:
           tag_name: v1.0
           name: Nabd Shorts 1.0.3 — نبض شورتس
           body: |
-            برنامج ويندوز لصناعة الشورتس: يسمع الفيديو ويكتب الكلام كابشن، يولّد صوت مصري من سكريبت،
-            ويقترح أحسن اللقطات من فيديو طويل.
+            برنامج ويندوز لصناعة الشورتس: بيسمع الفيديو ويكتب الكلام اللي بيتقال فيه، ويعمل صوت مصري من كلام بتكتبه،
+            وبيطلّع أحسن اللقطات من فيديو طويل.
 
             نزّل `NabdShorts.exe` ودوس عليه دبل كليك. مفيش تثبيت ولا بايثون.
             Windows SmartScreen may warn about an unsigned app: More info -> Run anyway.
 
             **الإنترنت / Internet**
-            الصوت في «من سكريبت» بيستخدم خدمة مايكروسوفت أونلاين (edge-tts) — محتاج نت.
-            أول مرة بس بينزّل محرك التفريغ (٩ ميجا) ونموذج الكلام (١٨١ ميجا «سريع» أو ٥٤٧ ميجا «دقيق»)
-            في فولدر تختاره. بعد كده التفريغ والرندر وقص اللقطات بيشتغلوا أوفلاين على الجهاز، ومفيش أي
-            حاجة بتترفع لأي مكان.
+            الصوت في «اعمل فيديو من كلام بتكتبه» بيستخدم خدمة مايكروسوفت أونلاين (edge-tts) — محتاج نت.
+            أول مرة بس بينزّل ملف تفريغ الكلام: ٩ ميجا للمحرك + ٥٧٤ ميجا للموديل المصري (الافتراضي)،
+            أو ١٩٠ ميجا لو اخترت «سريع»، أو ٥٧٤ ميجا لو اخترت «عام».
+            بعد كده سماع الفيديو وكتابة الكلام وعمل الفيديو وقص اللقطات بيشتغلوا أوفلاين على الجهاز،
+            ومفيش أي حاجة بتترفع لأي مكان.
             The voice-over uses Microsoft's Edge TTS service online. Transcription, captioning, rendering
             and clip cutting run locally after the one-time model download.
 
@@ -59,6 +60,8 @@ jobs:
             https://www.gyan.dev/ffmpeg/builds/ · source: https://github.com/FFmpeg/FFmpeg/tree/n9.0.2
             Also bundled: PySide6/Qt (LGPLv3), edge-tts (LGPLv3), Pillow (HPND), imageio-ffmpeg (BSD-2-Clause),
             IBM Plex Sans Arabic font (SIL OFL 1.1). whisper.cpp (MIT) is downloaded at first run, not bundled.
+            Default transcription model: Arabic-dialect Whisper large-v3-turbo fine-tune (oddadmix), GGML q5_0
+            conversion by JoaoZaokk, Apache-2.0 — downloaded at first run, not bundled.
             Full attribution: THIRD_PARTY_NOTICES.md in the repository.
           files: dist/NabdShorts.exe
           make_latest: true

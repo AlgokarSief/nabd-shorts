@@ -362,7 +362,7 @@ class CaptionPage(QWidget):
         c3, l3 = card()
         l3.addWidget(card_title("٣. شكل الفيديو"))
         row4 = QHBoxLayout()
-        row4.addWidget(QLabel("الشكل:"))
+        row4.addWidget(QLabel("طريقة العرض:"))
         self.combo_mode = QComboBox()
         self.combo_mode.addItem("الخلفية", "blur")
         self.combo_mode.addItem("الفيديو يملأ الشاشة", "crop")
@@ -522,10 +522,10 @@ class CaptionPage(QWidget):
     def fill_table(self):
         self.table.setRowCount(len(self.segs))
         for i, s in enumerate(self.segs):
-            a = QTableWidgetItem(config.human_dur(s["start"]))
+            a = QTableWidgetItem(_fmt_time(s["start"]))
             a.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
             a.setTextAlignment(Qt.AlignCenter)
-            b = QTableWidgetItem(config.human_dur(s["end"]))
+            b = QTableWidgetItem(_fmt_time(s["end"]))
             b.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
             b.setTextAlignment(Qt.AlignCenter)
             c = QTableWidgetItem(s["text"])
@@ -554,7 +554,7 @@ class CaptionPage(QWidget):
                 last_end = _parse_time(last.text())
         self.table.insertRow(self.table.rowCount())
         r = self.table.rowCount() - 1
-        for col, val in enumerate([config.human_dur(last_end), config.human_dur(last_end + 3), ""]):
+        for col, val in enumerate([_fmt_time(last_end), _fmt_time(last_end + 3), ""]):
             it = QTableWidgetItem(val)
             if col < 2:
                 it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
@@ -688,8 +688,24 @@ def _size_line(info: dict) -> str:
     return f"{dur} • {shape}"
 
 
+_BIDI = "\u2066\u2067\u2068\u2069\u200e\u200f\u202a\u202b\u202c\u202d\u202e"
+_AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+
+
+def _fmt_time(sec: float) -> str:
+    """وقت بصيغة 0:02.6 — بالعُشر عشان اللقطة القصيرة متضيعش."""
+    sec = max(0.0, float(sec or 0))
+    h = int(sec // 3600)
+    m = int((sec % 3600) // 60)
+    s = sec - h * 3600 - m * 60
+    if h:
+        return config.L(f"{h}:{m:02d}:{s:04.1f}")
+    return config.L(f"{m}:{s:04.1f}")
+
+
 def _parse_time(text: str) -> float:
-    t = (text or "").strip().replace("٫", ".").replace("،", "")
+    t = (text or "").translate({ord(c): None for c in _BIDI}).translate(_AR_DIGITS)
+    t = t.strip().replace("٫", ".").replace("،", "").replace(",", "")
     if not t:
         return 0.0
     try:
@@ -972,7 +988,7 @@ class HighlightsPage(QWidget):
         self.spin_count.setValue(4)
         row2.addWidget(self.spin_count)
         row2.addSpacing(10)
-        row2.addWidget(QLabel("الشكل:"))
+        row2.addWidget(QLabel("طريقة العرض:"))
         self.combo_mode = QComboBox()
         self.combo_mode.addItem("الخلفية", "blur")
         self.combo_mode.addItem("الفيديو يملأ الشاشة", "crop")

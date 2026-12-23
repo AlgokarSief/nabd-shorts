@@ -23,6 +23,14 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
 
+      - name: Read version from config.py
+        id: ver
+        shell: bash
+        run: |
+          v=$(python -c "import re;print(re.search(r'APP_VERSION = \"([^\"]+)\"', open('nabd/config.py',encoding='utf-8').read()).group(1))")
+          echo "v=$v" >> $GITHUB_OUTPUT
+          echo "version=$v"
+
       - name: Build one-file exe
         run: |
           pyinstaller --noconfirm --clean --onefile --windowed --name NabdShorts --icon app.ico --add-data "fonts;fonts" --collect-data imageio_ffmpeg --collect-submodules edge_tts app.py
@@ -38,7 +46,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0
-          name: Nabd Shorts 1.0.4 — نبض شورتس
+          name: Nabd Shorts ${{ steps.ver.outputs.v }} — نبض شورتس
           body: |
             برنامج ويندوز لصناعة الشورتس: بيسمع الفيديو ويكتب الكلام اللي بيتقال فيه، ويعمل صوت مصري من كلام بتكتبه،
             وبيطلّع أحسن اللقطات من فيديو طويل.

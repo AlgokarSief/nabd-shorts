@@ -11,7 +11,7 @@ import sys
 
 APP_NAME = "نبض شورتس"
 APP_NAME_EN = "Nabd Shorts"
-APP_VERSION = "1.0.4"
+APP_VERSION = "1.0.5"
 
 # ------------------------------------------------------------------ ألوان
 C_BG = "#0E1117"

@@ -152,11 +152,20 @@ def analyze(src: str, target: float = 25.0, count: int = 5, on_progress=None, wo
     work = workdir or tempfile.mkdtemp(prefix="nabd_hl_")
     step(4, "بيسمع الفيديو…")
     wav = os.path.join(work, "hl.wav")
-    render.extract_audio(src, wav)
-    rms, sr, total = _rms_curve(wav)
-    if not rms or total < 3:
+    info = config.probe(src)
+    try:
+        if not info.get("audio"):
+            raise RuntimeError("no audio")
+        render.extract_audio(src, wav)
+        rms, sr, total = _rms_curve(wav)
+    except Exception:
+        # فيديو من غير صوت: نمشي بالحركة لوحدها
+        rms, sr = [], 16000
+        total = float(info.get("duration") or 0)
+    if total < 3:
         return []
     tick = 0.25
+    has_audio = bool(rms)
 
     step(22, "بيشوف الحركة على الشاشة…")
     motion = _motion_curve(src, work)
@@ -167,11 +176,16 @@ def analyze(src: str, target: float = 25.0, count: int = 5, on_progress=None, wo
 
     step(62, "بيرتّب أحسن اللقطات…")
     # تطبيع الصوت
-    p90 = sorted(rms)[int(len(rms) * 0.9)] or 1.0
-    energy = _smooth([min(1.0, v / p90) for v in rms], 4)
-    onsets = _smooth(_onsets(rms), 2)
-    on_p90 = sorted(onsets)[int(len(onsets) * 0.95)] or 1.0
-    onsets = [min(1.0, v / on_p90) for v in onsets]
+    if has_audio:
+        p90 = sorted(rms)[int(len(rms) * 0.9)] or 1.0
+        energy = _smooth([min(1.0, v / p90) for v in rms], 4)
+        onsets = _smooth(_onsets(rms), 2)
+        on_p90 = sorted(onsets)[int(len(onsets) * 0.95)] or 1.0
+        onsets = [min(1.0, v / on_p90) for v in onsets]
+    else:
+        n = int(total / tick) + 2
+        energy = [0.0] * n
+        onsets = [0.0] * n
 
     # تطبيع الحركة
     if motion:
@@ -209,14 +223,17 @@ def analyze(src: str, target: float = 25.0, count: int = 5, on_progress=None, wo
         m_mean = _mean(mseg)
 
         m_peak = _top_mean(mseg, 0.15)
-        score = (
-            e_mean * 0.16
-            + e_peak * 0.24
-            + o_mean * 0.18
-            + m_mean * 0.26
-            + m_peak * 0.08
-            + min(1.0, cuts / 8.0) * 0.08
-        )
+        if has_audio:
+            score = (
+                e_mean * 0.16
+                + e_peak * 0.24
+                + o_mean * 0.18
+                + m_mean * 0.26
+                + m_peak * 0.08
+                + min(1.0, cuts / 8.0) * 0.08
+            )
+        else:
+            score = m_mean * 0.58 + m_peak * 0.22 + min(1.0, cuts / 8.0) * 0.20
         score *= (1.0 - 0.8 * min(1.0, static_frac * 1.4))
         # ميل للنص والتالت الأخير: البداية غالبًا مقدمة
         pos = 0.86 + 0.26 * ((t + L) / total)
@@ -281,6 +298,7 @@ def analyze(src: str, target: float = 25.0, count: int = 5, on_progress=None, wo
             render.run_ffmpeg([
                 "-ss", f"{c['start']:.3f}", "-t", f"{dur:.3f}", "-i", os.path.abspath(src),
                 "-vf", "scale=360:640:force_original_aspect_ratio=increase,crop=360:640,setsar=1",
+                "-map", "0:v:0", "-map", "0:a?",
                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart",
                 os.path.abspath(prev),

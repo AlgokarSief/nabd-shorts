@@ -986,8 +986,8 @@ class HighlightsPage(QWidget):
         row2.addSpacing(10)
         row2.addWidget(QLabel("عدد اللقطات:"))
         self.spin_count = QSpinBox()
-        self.spin_count.setRange(2, 8)
-        self.spin_count.setValue(4)
+        self.spin_count.setRange(3, 5)
+        self.spin_count.setValue(5)
         row2.addWidget(self.spin_count)
         row2.addSpacing(10)
         row2.addWidget(QLabel("طريقة العرض:"))
@@ -1010,12 +1010,12 @@ class HighlightsPage(QWidget):
         l1.addWidget(self.status)
 
         c2, l2 = card()
-        l2.addWidget(card_title("٢. اللقطات اللي لقاها"))
+        l2.addWidget(card_title("٢. أحسن لقطات لقاها — اختار اللي يعجبك"))
         self.table = QTableWidget(0, 3)
         self.table.setHorizontalHeaderLabels(["اللقطة", "المدة", "التقييم"])
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.table.setMinimumHeight(230)
+        self.table.setMinimumHeight(350)
         self.table.setIconSize(QSize(96, 54))
         hh = self.table.horizontalHeader()
         hh.setSectionResizeMode(0, QHeaderView.Stretch)
@@ -1023,9 +1023,13 @@ class HighlightsPage(QWidget):
         hh.setSectionResizeMode(2, QHeaderView.Fixed)
         self.table.setColumnWidth(1, 90)
         self.table.setColumnWidth(2, 90)
+        self.table.cellDoubleClicked.connect(lambda r, _c: self.preview_selected(r))
         l2.addWidget(self.table)
 
         row3 = QHBoxLayout()
+        self.btn_preview = make_button("شوف اللقطة")
+        self.btn_preview.clicked.connect(self.preview_selected)
+        row3.addWidget(self.btn_preview)
         self.btn_cut = make_button("اعمل الشورتس من المختار", primary=True)
         self.btn_cut.clicked.connect(self.run_cut)
         self.btn_cut.setEnabled(False)
@@ -1093,7 +1097,7 @@ class HighlightsPage(QWidget):
         self.table.setRowCount(len(self.cands))
         for i, c in enumerate(self.cands):
             it = QTableWidgetItem(
-                f"{config.human_dur(c['start'])} — {config.human_dur(c['end'])}"
+                f"من {config.human_dur(c['start'])} لـ {config.human_dur(c['end'])}"
             )
             it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsUserCheckable)
             it.setCheckState(Qt.Checked)
@@ -1104,13 +1108,27 @@ class HighlightsPage(QWidget):
             d.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
             d.setTextAlignment(Qt.AlignCenter)
             self.table.setItem(i, 1, d)
-            sc = QTableWidgetItem(f"{c['score'] * 100:.0f}%")
+            sc = QTableWidgetItem(f"{c.get('rank_score', c['score'] * 100):.0f}%")
             sc.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
             sc.setTextAlignment(Qt.AlignCenter)
+            sc.setToolTip(
+                f"حركة {c.get('motion', 0):.2f} · صوت {c.get('energy', 0):.2f} · ثابت {c.get('static', 0) * 100:.0f}%"
+            )
             self.table.setItem(i, 2, sc)
             self.table.setRowHeight(i, 60)
         self.btn_cut.setEnabled(bool(self.cands))
         self.lbl_out.setText(f"{len(self.cands)} لقطة — شيل علامة أي واحدة مش عايزها")
+
+    def preview_selected(self, row=None):
+        r = row
+        if r is None:
+            rows = {i.row() for i in self.table.selectedIndexes()}
+            r = sorted(rows)[0] if rows else self.table.currentRow()
+        if r is None or r < 0 or r >= len(self.cands):
+            return
+        p = self.cands[r].get("preview") or ""
+        if p and os.path.exists(p):
+            open_path(p)
 
     def _checked(self):
         out = []
